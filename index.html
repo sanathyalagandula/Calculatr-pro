@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculatr Pro™ — The World's Smartest Calculator</title>
+<style>
+  :root{
+    --bg:#0d0f14; --panel:#171a22; --key:#232734; --key-hi:#2e3342;
+    --accent:#4f7cff; --accent-2:#ff9f0a; --text:#eef1f7; --dim:#8a90a3;
+    --danger:#ff4d5e; --good:#31c48d;
+    --pop-bg:#ffffff; --pop-text:#1a1d26;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+  .brand{margin-bottom:14px;text-align:center}
+  .brand h1{font-size:20px;font-weight:800;letter-spacing:-.5px}
+  .brand h1 span{color:var(--accent)}
+  .brand p{color:var(--dim);font-size:12px;margin-top:2px}
+
+  .calc{background:var(--panel);border:1px solid #232734;border-radius:28px;padding:20px;width:100%;max-width:340px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .screen{background:#0a0c10;border-radius:16px;padding:18px 16px 14px;margin-bottom:16px;text-align:right;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+  .expr{color:var(--dim);font-size:15px;min-height:20px;word-break:break-all}
+  .result{font-size:42px;font-weight:700;letter-spacing:-1px;word-break:break-all}
+  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .keys button{
+    background:var(--key);color:var(--text);border:none;border-radius:14px;
+    font-size:22px;font-weight:600;padding:16px 0;cursor:pointer;transition:transform .05s,background .15s;
+  }
+  .keys button:active{transform:scale(.94);background:var(--key-hi)}
+  .keys .op{color:var(--accent-2)}
+  .keys .eq{background:var(--accent);grid-row:span 2;font-size:28px}
+  .keys .zero{grid-column:span 2}
+  .keys .fn{color:var(--dim);font-size:17px}
+  .toast{
+    position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(90px);
+    background:#20242f;border:1px solid #313749;color:var(--text);padding:12px 18px;border-radius:14px;
+    font-size:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);transition:transform .35s cubic-bezier(.2,.9,.3,1.2);
+    max-width:92vw;text-align:center;z-index:400
+  }
+  .toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* ---------- overlay & popups ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(6,8,12,.72);backdrop-filter:blur(6px);
+    display:none;align-items:center;justify-content:center;padding:18px;z-index:200;
+  }
+  .overlay.show{display:flex}
+  .pop{
+    background:var(--pop-bg);color:var(--pop-text);border-radius:20px;max-width:400px;width:100%;
+    padding:26px 24px;box-shadow:0 40px 120px rgba(0,0,0,.7);animation:popin .3s cubic-bezier(.2,1.2,.3,1);
+    position:relative;text-align:center;
+  }
+  @keyframes popin{from{transform:scale(.85) translateY(20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+  .pop h2{font-size:20px;font-weight:800;letter-spacing:-.4px;margin-bottom:8px}
+  .pop p{font-size:14px;line-height:1.55;color:#4b5063;margin-bottom:16px}
+  .pop .big-emoji{font-size:44px;margin-bottom:8px}
+  .btn{
+    display:block;width:100%;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;
+  }
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.ghost{background:transparent;color:#a6abbd;font-weight:500;font-size:12px;text-decoration:underline;padding:8px}
+  .btn.danger{background:var(--danger);color:#fff}
+  .fineprint{font-size:10px;color:#b3b8c7;margin-top:12px;line-height:1.4}
+  input.field{
+    width:100%;padding:13px 14px;border:1.5px solid #d9dce6;border-radius:12px;font-size:15px;margin-top:8px;outline:none;
+  }
+  input.field:focus{border-color:var(--accent)}
+  .progress-wrap{background:#e8eaf1;border-radius:99px;height:10px;overflow:hidden;margin:14px 0 6px}
+  .progress{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#7fa2ff);transition:width .3s}
+  .badge{display:inline-block;background:#ffefe0;color:#c05500;font-size:11px;font-weight:800;padding:4px 10px;border-radius:99px;margin-bottom:10px;letter-spacing:.5px}
+  .price-old{text-decoration:line-through;color:#9aa0b2;font-size:16px;margin-right:6px}
+  .price{font-size:34px;font-weight:900;color:var(--pop-text)}
+  .price small{font-size:13px;color:#7a8095;font-weight:600}
+  ul.features{list-style:none;text-align:left;margin:14px 0;font-size:14px}
+  ul.features li{padding:7px 0;border-bottom:1px dashed #e7e9f0;color:#3c4152}
+  ul.features li::before{content:"✅ ";}
+  .timer{font-weight:800;color:var(--danger)}
+  .stars{font-size:34px;letter-spacing:6px;cursor:pointer;user-select:none;margin:10px 0}
+  .stars span{opacity:.25;transition:opacity .15s}
+  .stars span.on{opacity:1}
+  .ad-box{background:#0f1117;border-radius:14px;color:#fff;padding:30px 16px;margin:12px 0;position:relative;overflow:hidden}
+  .ad-box .ad-label{position:absolute;top:8px;left:10px;font-size:9px;background:#ffcf33;color:#000;font-weight:800;padding:2px 6px;border-radius:4px}
+  .ad-x{position:absolute;top:8px;right:10px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;border:none;font-size:12px;cursor:pointer;transition:top .2s,right .2s}
+  .otp-boxes{display:flex;gap:8px;justify-content:center;margin:14px 0}
+  .otp-boxes input{width:44px;height:52px;text-align:center;font-size:22px;font-weight:800;border:1.5px solid #d9dce6;border-radius:10px;outline:none}
+  .otp-boxes input:focus{border-color:var(--accent)}
+  .spin{width:38px;height:38px;border:4px solid #e6e9f2;border-top-color:var(--accent);border-radius:50%;margin:14px auto;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .cookie-partners{font-size:10px;color:#a3a8ba;max-height:60px;overflow:auto;text-align:left;background:#f4f5f9;border-radius:8px;padding:8px;margin:10px 0}
+  .shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  .result-card{background:linear-gradient(160deg,#ffffff,#f2f5ff);border:1px solid #e3e8f8;border-radius:16px;padding:20px;margin:10px 0}
+  .result-card .lbl{font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--accent)}
+  .result-card .expr2{font-size:15px;color:#7a8095;margin-top:8px}
+  .result-card .ans{font-size:52px;font-weight:900;color:#1a1d26;letter-spacing:-2px}
+  .confetti{position:fixed;top:-12px;font-size:18px;z-index:500;animation:fall linear forwards;pointer-events:none}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  .checkbox-row{display:flex;align-items:center;gap:10px;border:1.5px solid #d9dce6;border-radius:12px;padding:14px;margin:12px 0;cursor:pointer;text-align:left;position:relative}
+  .checkbox-row .box{width:22px;height:22px;border:2px solid #b9bfd2;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff}
+  .checkbox-row.checked .box{background:var(--good);border-color:var(--good)}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="brand">
+  <h1>Calculatr <span>Pro™</span></h1>
+  <p>Trusted by 4 users worldwide • Series F funded</p>
+</div>
+
+<div class="calc" id="calc">
+  <div class="screen">
+    <div class="expr" id="expr"></div>
+    <div class="result" id="display">0</div>
+  </div>
+  <div class="keys">
+    <button class="fn" data-k="C">AC</button>
+    <button class="fn" data-k="±">±</button>
+    <button class="fn" data-k="%">%</button>
+    <button class="op" data-k="÷">÷</button>
+    <button data-k="7">7</button>
+    <button data-k="8">8</button>
+    <button data-k="9">9</button>
+    <button class="op" data-k="×">×</button>
+    <button data-k="4">4</button>
+    <button data-k="5">5</button>
+    <button data-k="6">6</button>
+    <button class="op" data-k="−">−</button>
+    <button data-k="1">1</button>
+    <button data-k="2">2</button>
+    <button data-k="3">3</button>
+    <button class="op" data-k="+">+</button>
+    <button class="zero" data-k="0">0</button>
+    <button data-k=".">.</button>
+    <button class="eq" data-k="=">=</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay"><div class="pop" id="pop"></div></div>
+
+<script>
+/* ------------ calculator state ------------ */
+let expr = "", display = "0", solvedOnce = false, priceLevel = 0;
+const prices = ["$20", "$49.99", "$99.99", "$249.99", "one kidney"];
+const exprEl = document.getElementById("expr");
+const dispEl = document.getElementById("display");
+const overlay = document.getElementById("overlay");
+const pop = document.getElementById("pop");
+const toastEl = document.getElementById("toast");
+
+const snark = [
+  "Bro is using a calculator for this 💀",
+  "My grandma does this in her head. She's 94.",
+  "Take your time, no rush, genius.",
+  "Even the abacus is embarrassed for you.",
+  "This app has seen things. Sad things. Like your math.",
+];
+
+document.querySelectorAll(".keys button").forEach(b=>{
+  b.addEventListener("click",()=>press(b.dataset.k));
+});
+
+function press(k){
+  if(k==="C"){expr="";display="0";render();return;}
+  if(k==="="){startTheGauntlet();return;}
+  if(k==="±"){toast("Pro feature. Obviously.");return;}
+  if(k==="%"){toast("Percentages are a Pro Max™ feature.");return;}
+  if("0123456789.".includes(k)){
+    display = display==="0" ? k : display+k;
+    if(display.replace(/[^0-9]/g,"").length===3) toast(snark[Math.floor(Math.random()*snark.length)]);
+  } else {
+    expr += (expr?" ":"") + display + " " + k;
+    display = "0";
+  }
+  render();
+}
+function render(){exprEl.textContent=expr;dispEl.textContent=display;}
+function toast(msg){
+  toastEl.textContent=msg;toastEl.classList.add("show");
+  clearTimeout(toastEl._t);
+  toastEl._t=setTimeout(()=>toastEl.classList.remove("show"),2600);
+}
+
+/* the "answer" — proudly wrong string concatenation */
+function fullExpr(){return (expr?expr+" ":"")+display;}
+function wrongAnswer(){
+  const nums = fullExpr().split(/[^0-9.]+/).filter(Boolean);
+  if(nums.length===0) return "42";
+  return nums.join(""); // 2 + 2 = 22. flawless.
+}
+
+/* ------------ the gauntlet ------------ */
+function startTheGauntlet(){
+  if(fullExpr().trim()==="0"){toast("Type something first. Anything. Please.");return;}
+  if(solvedOnce){ showUpsell(); return; }
+  showLoading();
+}
+
+function show(html){ pop.innerHTML=html; overlay.classList.add("show"); }
+function hide(){ overlay.classList.remove("show"); }
+
+/* 1 — loading that stalls at 99% */
+function showLoading(){
+  show(`
+    <h2>Calculating…</h2>
+    <p>Crunching the numbers with military-grade AI.</p>
+    <div class="progress-wrap"><div class="progress" id="pg"></div></div>
+    <p id="pgtxt" style="font-size:12px;margin:0">0%</p>
+  `);
+  let p=0;
+  const iv=setInterval(()=>{
+    p += p<70 ? Math.random()*18 : Math.random()*4;
+    if(p>=99){p=99;clearInterval(iv);setTimeout(showCookies,1400);}
+    document.getElementById("pg").style.width=p+"%";
+    document.getElementById("pgtxt").textContent=Math.floor(p)+"%"+(p>=99?" — hmm.":"");
+  },240);
+}
+
+/* 2 — cookie consent */
+function showCookies(){
+  const partners = Array.from({length:47},(_,i)=>`Partner #${i+1} (Totally Legit Data Co.)`).join(" • ");
+  show(`
+    <div class="big-emoji">🍪</div>
+    <h2>We value your privacy*</h2>
+    <p>*and also selling it. We and our <b>847 trusted partners</b> need your consent to finish this calculation.</p>
+    <div class="cookie-partners">${partners}</div>
+    <button class="btn primary" onclick="showCaptcha()">ACCEPT ALL &nbsp;✨</button>
+    <button class="btn ghost" onclick="cookieReject()">manage preferences (reject)</button>
+  `);
+}
+function cookieReject(){
+  show(`
+    <div class="big-emoji">😢</div>
+    <h2>Are you sure?</h2>
+    <p>Rejecting cookies may affect <b>calculation accuracy</b>. (It won't. The accuracy is already terrible.)</p>
+    <button class="btn primary" onclick="showCaptcha()">Fine, ACCEPT ALL</button>
+    <button class="btn ghost" onclick="showCookies()">go back</button>
+  `);
+}
+
+/* 3 — captcha that fails you once */
+let captchaTries=0;
+function showCaptcha(){
+  show(`
+    <h2>Security check</h2>
+    <p>Confirm you're a human. Although honestly, a robot would've solved <b>${fullExpr()}</b> by now.</p>
+    <div class="checkbox-row" id="cbx" onclick="captchaClick()">
+      <div class="box" id="cbxBox"></div>
+      <div><b>I'm not a robot</b><br><span style="font-size:11px;color:#9aa0b2">reCRAPTCHA™ v0.4</span></div>
+    </div>
+  `);
+}
+function captchaClick(){
+  const row=document.getElementById("cbx");
+  captchaTries++;
+  if(captchaTries===1){
+    row.classList.add("shake");
+    setTimeout(()=>{
+      show(`
+        <div class="big-emoji">🤖</div>
+        <h2>Verification failed</h2>
+        <p>Suspicious activity detected: a human who can't do <b>${fullExpr()}</b>? Robots are usually <i>better</i> at math. Try again.</p>
+        <button class="btn primary" onclick="showCaptcha()">Try again</button>
+      `);
+    },450);
+  } else {
+    row.classList.add("checked");
+    document.getElementById("cbxBox").textContent="✓";
+    setTimeout(showInsult,700);
+  }
+}
+
+/* 4 — the roast */
+function showInsult(){
+  show(`
+    <div class="big-emoji">💀</div>
+    <h2>Hold on. Wait.</h2>
+    <p>You opened an entire app… downloaded nothing else today… for <b>${fullExpr()}</b>?<br><br>
+    You seriously don't know that?? Bro. My dude. That's like… a warm-up question for toddlers.</p>
+    <button class="btn primary" onclick="showSignup()">Yes I need the answer, stop judging me</button>
+    <button class="btn ghost" onclick="hide();toast('Coward.')">nevermind, I'll count on my fingers</button>
+  `);
+}
+
+/* 5 — signup wall */
+function showSignup(){
+  show(`
+    <h2>Create your free account</h2>
+    <p>Your result is ready! We just need your email, and your dignity. Mostly the email.</p>
+    <input class="field" id="email" type="email" placeholder="email@example.com">
+    <button class="btn primary" onclick="signupNext()">Unlock my result 🔓</button>
+    <p class="fineprint">By continuing you agree to receive 14 emails per day and our newsletter "Numbers Weekly".</p>
+  `);
+}
+function signupNext(){
+  const v=document.getElementById("email").value;
+  if(!v.includes("@")){toast("Even your email is wrong. Incredible.");return;}
+  showPaywall();
+}
+
+/* 6 — the paywall */
+function showPaywall(){
+  show(`
+    <div class="badge">⚡ FREE TRIAL EXHAUSTED</div>
+    <h2>You've used your 0 free calculations</h2>
+    <p>Yes, zero. Read the terms. To reveal the answer to <b>${fullExpr()}</b>, go Pro.</p>
+    <div><span class="price-old">$99/mo</span><span class="price">$20<small>/month</small></span></div>
+    <ul class="features">
+      <li>Addition (you clearly need it)</li>
+      <li>Numbers up to 100</li>
+      <li>The equals button</li>
+      <li>Only 6 ads per calculation</li>
+      <li>Priority support (we reply within 8 weeks)</li>
+    </ul>
+    <p style="font-size:12px;margin:0 0 4px">Offer expires in <span class="timer" id="tmr">04:59</span></p>
+    <button class="btn primary" onclick="showCheckout()">SUBSCRIBE — $20/mo 🚀</button>
+    <button class="btn ghost" onclick="paywallDecline()">no thanks, I enjoy being bad at math</button>
+  `);
+  runFakeTimer();
+}
+function runFakeTimer(){
+  let s=299;
+  const iv=setInterval(()=>{
+    const el=document.getElementById("tmr");
+    if(!el){clearInterval(iv);return;}
+    s--; if(s<0)s=299; /* the timer just… resets. urgency is a lifestyle */
+    el.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+  },1000);
+}
+function paywallDecline(){
+  show(`
+    <div class="big-emoji">📉</div>
+    <h2>That's a bold choice.</h2>
+    <p>Fun fact we made up: <b>9 out of 10 billionaires</b> subscribe to calculator apps. The 10th one is you, apparently. Minus the billionaire part.</p>
+    <p><b>EXCLUSIVE OFFER:</b> because we like you, the price has been lowered from $20/mo to…</p>
+    <div><span class="price-old">$20/mo</span><span class="price">$20<small>/month</small></span></div>
+    <button class="btn primary" onclick="showCheckout()">Wow, a deal! Subscribe</button>
+    <button class="btn ghost" onclick="finalGuilt()">still no</button>
+  `);
+}
+function finalGuilt(){
+  show(`
+    <div class="big-emoji">🥺</div>
+    <h2>Our intern coded this at 3am</h2>
+    <p>He hasn't seen the sun in weeks. Every time someone clicks "no", he cries a little. Also we've already emailed you the invoice, so honestly it's easier to just subscribe.</p>
+    <button class="btn primary" onclick="showCheckout()">FINE. Take my $20</button>
+  `);
+}
+
+/* 7 — checkout */
+function showCheckout(){
+  show(`
+    <h2>Secure checkout 🔒</h2>
+    <p>256-bit encryption. The bits are mostly decorative.</p>
+    <input class="field" placeholder="Card number (any 16 digits, we're not picky)" maxlength="19">
+    <div style="display:flex;gap:8px">
+      <input class="field" placeholder="MM/YY">
+      <input class="field" placeholder="CVV">
+    </div>
+    <input class="field" placeholder="Name on card (or a cool nickname)">
+    <button class="btn primary" onclick="showOTP()">PAY $20.00</button>
+    <p class="fineprint">This is a joke. Do not enter a real card. If you did, blink twice.</p>
+  `);
+}
+
+/* 8 — OTP */
+function showOTP(){
+  show(`
+    <h2>Enter OTP to complete payment</h2>
+    <p>OTP sent to the number linked to your card ending in <b>••69</b>. (Any 4 digits work. Like your standards.)</p>
+    <div class="otp-boxes">
+      <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric">
+      <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric">
+    </div>
+    <button class="btn primary" onclick="showProcessing()">Submit OTP</button>
+    <p class="fineprint">Resend OTP in 45 minutes.</p>
+  `);
+  const boxes=pop.querySelectorAll(".otp-boxes input");
+  boxes.forEach((b,i)=>b.addEventListener("input",()=>{if(b.value&&boxes[i+1])boxes[i+1].focus();}));
+}
+function showProcessing(){
+  show(`<h2>Submitting OTP…</h2><div class="spin"></div><p style="font-size:12px">Contacting the bank. The bank is laughing.</p>`);
+  setTimeout(showRating,2600);
+}
+
+/* 9 — rate us before the result */
+function showRating(){
+  show(`
+    <h2>One last thing! ⭐</h2>
+    <p>Rate us 5 stars to unlock your result. Ratings below 5 stars are ignored, but they do hurt our feelings.</p>
+    <div class="stars" id="stars">
+      <span data-s="1">★</span><span data-s="2">★</span><span data-s="3">★</span><span data-s="4">★</span><span data-s="5">★</span>
+    </div>
+    <button class="btn primary" id="rateBtn" disabled style="opacity:.4" onclick="showAd()">Submit rating</button>
+  `);
+  document.querySelectorAll("#stars span").forEach(st=>{
+    st.addEventListener("click",()=>{
+      const n=+st.dataset.s;
+      if(n<5){toast("Nice try. 5 stars only.");return;}
+      document.querySelectorAll("#stars span").forEach(x=>x.classList.add("on"));
+      const b=document.getElementById("rateBtn");b.disabled=false;b.style.opacity=1;
+    });
+  });
+}
+
+/* 10 — unskippable ad with dodging X */
+function showAd(){
+  show(`
+    <h2>Your result — right after this ad</h2>
+    <div class="ad-box">
+      <span class="ad-label">AD</span>
+      <button class="ad-x" id="adx" onclick="toast('The X is decorative.')">✕</button>
+      <div style="font-size:30px">🧮</div>
+      <b>CALCULATR PRO MAX™</b>
+      <p style="color:#c8ccda;font-size:12px;margin-top:6px">Now with subtraction. Yes, really. Pre-order today.</p>
+    </div>
+    <p style="font-size:13px;margin:0">You can skip in <b id="adc">10</b>s… or can you?</p>
+    <button class="btn primary" id="skipBtn" disabled style="opacity:.4" onclick="showResult()">Skip ad</button>
+  `);
+  const x=document.getElementById("adx");
+  x.addEventListener("mouseenter",()=>{ x.style.top=(Math.random()*60+8)+"px"; x.style.right=(Math.random()*200+10)+"px"; });
+  let c=10;
+  const iv=setInterval(()=>{
+    const el=document.getElementById("adc");
+    if(!el){clearInterval(iv);return;}
+    c--;
+    if(c===3){c=7;toast("The timer went back up. Sorry. (Not sorry.)");}
+    el.textContent=c;
+    if(c<=0){clearInterval(iv);const b=document.getElementById("skipBtn");b.disabled=false;b.style.opacity=1;b.textContent="Skip ad (finally)";}
+  },1000);
+}
+
+/* 11 — THE RESULT */
+function showResult(){
+  solvedOnce=true;
+  confetti();
+  show(`
+    <div class="result-card">
+      <div class="lbl">YOUR RESULT</div>
+      <div class="expr2">${fullExpr()} =</div>
+      <div class="ans">${wrongAnswer()}</div>
+      <p style="font-size:12px;color:#31c48d;font-weight:700;margin-top:4px">✓ Payment successful. Thank you for your purchase!</p>
+    </div>
+    <p class="fineprint">Answers are artisanal and not guaranteed to be "correct" or "math". No refunds. All sales final. The number felt right to us.</p>
+    <button class="btn primary" onclick="hide();expr='';display='0';render();toast('Each calculation is billed separately btw 💸')">Calculate again</button>
+    <button class="btn ghost" onclick="showCancel()">cancel subscription</button>
+  `);
+}
+
+/* 12 — repeat customer upsell */
+function showUpsell(){
+  priceLevel=Math.min(priceLevel+1,prices.length-1);
+  show(`
+    <div class="badge">PLAN LIMIT REACHED</div>
+    <h2>Whoa there, big spender</h2>
+    <p>Your Pro plan covers <b>1 (one)</b> calculation, which you have used. To calculate <b>${fullExpr()}</b>, upgrade to <b>Pro Max Ultra${"+".repeat(priceLevel)}</b>.</p>
+    <div><span class="price-old">${prices[priceLevel-1]}/mo</span><span class="price">${prices[priceLevel]}<small>/month</small></span></div>
+    <button class="btn primary" onclick="showCheckout()">Upgrade me, I've lost control</button>
+    <button class="btn ghost" onclick="hide();toast('Smart. Run while you can.')">escape</button>
+  `);
+}
+
+/* 13 — cancellation maze */
+function showCancel(){
+  show(`
+    <div class="big-emoji">🌀</div>
+    <h2>Cancel subscription</h2>
+    <p>To cancel, please mail a handwritten letter to our headquarters (location undisclosed), notarized, during a full moon. Alternatively:</p>
+    <button class="btn danger" onclick="cancelFail()">Cancel anyway</button>
+    <button class="btn ghost" onclick="showResult()">go back</button>
+  `);
+}
+let cancelTries=0;
+function cancelFail(){
+  cancelTries++;
+  const excuses=[
+    "Server timed out. (The server is fine, it just doesn't want to.)",
+    "Cancellation department is at lunch. Since 2019.",
+    "Error 402: Payment still required.",
+    "Did you mean: UPGRADE subscription?",
+  ];
+  if(cancelTries<4){
+    show(`
+      <div class="big-emoji">⚠️</div>
+      <h2>Cancellation failed</h2>
+      <p>${excuses[(cancelTries-1)%excuses.length]}</p>
+      <button class="btn danger" onclick="cancelFail()">Try again (${4-cancelTries} attempts left)</button>
+      <button class="btn ghost" onclick="showResult()">give up</button>
+    `);
+  } else {
+    show(`
+      <div class="big-emoji">🎉</div>
+      <h2>Subscription "cancelled"</h2>
+      <p>Congrats! Your subscription is now cancelled.<br><br>Just kidding. We upgraded you to the annual plan for your convenience. You're welcome!</p>
+      <button class="btn primary" onclick="hide();toast('See you next billing cycle 😘')">…okay</button>
+    `);
+  }
+}
+
+/* confetti */
+function confetti(){
+  const em=["🎉","💸","🧮","✨","💰","🤑"];
+  for(let i=0;i<36;i++){
+    const d=document.createElement("div");
+    d.className="confetti";
+    d.textContent=em[Math.floor(Math.random()*em.length)];
+    d.style.left=Math.random()*100+"vw";
+    d.style.animationDuration=(2.2+Math.random()*2.2)+"s";
+    d.style.animationDelay=(Math.random()*.7)+"s";
+    document.body.appendChild(d);
+    setTimeout(()=>d.remove(),5200);
+  }
+}
+</script>
+</body>
+</html>
